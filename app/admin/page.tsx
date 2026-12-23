@@ -1212,6 +1212,13 @@ function OrdersTab({
     }
   }
 
+  async function sendReview(id: string) {
+    if (!confirm("Email this customer a review request?")) return;
+    const res = await api("order", "POST", { id, review: true });
+    if (!res.ok) return notify(res.data?.error || "Could not send", "error");
+    notify("Review request emailed");
+  }
+
   async function balanceLink(id: string) {
     const res = await api("order", "POST", { id });
     const url = res.data?.url;
@@ -1354,6 +1361,11 @@ function OrdersTab({
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-2 border-t border-neutral-100 pt-3">
+                  {o.payment_status === "paid" ? (
+                    <button className={btnGhost} type="button" onClick={() => sendReview(o.id)}>
+                      Email review request
+                    </button>
+                  ) : null}
                   {["deposit_paid", "balance_pending"].includes(o.payment_status) ? (
                     <button
                       className={btnGhost}

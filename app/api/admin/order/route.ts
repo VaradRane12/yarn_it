@@ -3,9 +3,10 @@ import {
   MISSING_ORDERS_TABLE_HINT,
   MISSING_ORDERS_TABLE_MESSAGE,
 } from "lib/store/order-errors";
-import { balanceEmailHtml } from "lib/balance-email";
+import { balanceEmailHtml, reviewEmailHtml } from "lib/balance-email";
 import { isValidEmail, sendEmail } from "lib/email";
 import { createRazorpayOrder } from "lib/razorpay";
+import { reviewToken } from "lib/reviews";
 import { NextResponse } from "next/server";
 
 const guard = (request: Request) => {
@@ -106,17 +107,39 @@ export async function PATCH(request: Request) {
   return NextResponse.json({ success: true, result: JSON.parse(text) });
 }
 
-// Creates a Razorpay order for the remaining balance; returns the pay link to send the customer.
+// request.url is the container's bind address (0.0.0.0) under Docker, so use the Host header.
+function publicOrigin(request: Request) {
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  return `${request.headers.get("x-forwarded-proto") || "http"}://${host}`;
+}
+
+// Default: creates a Razorpay order for the remaining balance and returns the pay link.
+// With `review: true`: emails the customer a review link instead.
 export async function POST(request: Request) {
   if (!guard(request))
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { supabaseUrl, supabaseKey } = getSupabaseEnv();
   if (!supabaseUrl || !supabaseKey)
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 });
-  const { id, photos: raw } = await request.json().catch(() => ({}));
+  const { id, photos: raw, review } = await request.json().catch(() => ({}));
   const base = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/orders?id=eq.${encodeURIComponent(id || "")}`;
   const h = { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` };
   const [order] = await (await fetch(`${base}&select=id,payment_status,balance_amount,customer_email,guest_email`, { headers: h, cache: "no-store" })).json();
+  if (review) {
+    const email = String(order?.customer_email || order?.guest_email || "").trim();
+    if (order?.payment_status !== "paid" || !isValidEmail(email))
+      return NextResponse.json({ error: "Order must be paid and have a customer email" }, { status: 400 });
+    await sendEmail({
+      to: email,
+      subject: `How is your Yarn it order ${order.id}?`,
+      replyTo: process.env.NEXT_PUBLIC_OWNER_EMAIL,
+      html: reviewEmailHtml({
+        orderId: order.id,
+        reviewUrl: `${publicOrigin(request)}/review?order=${encodeURIComponent(order.id)}&t=${reviewToken(order.id)}`,
+      }),
+    });
+    return NextResponse.json({ emailed: true });
+  }
   const due = Number(order?.balance_amount);
   if (!order || !["deposit_paid", "balance_pending"].includes(order.payment_status) || !(due > 0))
     return NextResponse.json({ error: "No balance due" }, { status: 400 });
@@ -132,10 +155,7 @@ export async function POST(request: Request) {
     body: JSON.stringify({ payment_status: "balance_pending", payment_reference: rzp.id, updated_at: new Date().toISOString() }),
   });
   if (!res.ok) return NextResponse.json({ error: await res.text() }, { status: 500 });
-  // request.url is the container's bind address (0.0.0.0) under Docker, so use the Host header.
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
-  const origin = `${request.headers.get("x-forwarded-proto") || "http"}://${host}`;
-  const url = `${origin}/checkout/pay?rzp=${rzp.id}&amount=${due}`;
+  const url = `${publicOrigin(request)}/checkout/pay?rzp=${rzp.id}&amount=${due}`;
   // With photos: email the customer the finished piece and the pay link.
   if (photos.length) {
     await sendEmail({

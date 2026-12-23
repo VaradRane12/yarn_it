@@ -125,3 +125,15 @@ CREATE POLICY "Authenticated Insert"
   WITH CHECK (bucket_id = 'estimate_uploads');
 
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS balance_amount NUMERIC(12, 2) DEFAULT 0;
+
+-- Customer reviews. RLS on with no policies: only the server (service key) can read or write.
+CREATE TABLE IF NOT EXISTS reviews (
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  product_handle TEXT NOT NULL,
+  name TEXT NOT NULL,
+  rating INT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment TEXT,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  PRIMARY KEY (order_id, product_handle)
+);
+ALTER TABLE reviews ENABLE ROW LEVEL SECURITY;
