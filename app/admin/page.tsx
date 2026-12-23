@@ -164,6 +164,20 @@ async function uploadAdminImage(
   return { url: json.url, altText: file.name, width: 1200, height: 1200 };
 }
 
+// Email clients can't crop, so crop to a fixed square before uploading.
+async function toSquareJpeg(file: File, size = 600) {
+  const img = await createImageBitmap(file);
+  const side = Math.min(img.width, img.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  canvas
+    .getContext("2d")!
+    .drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85));
+  if (!blob) throw new Error("Could not process image");
+  return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+}
+
 // Instagram feed posts must be JPEG with width/height between 0.8 (4:5) and 1.91.
 function instagramRatio(ratio: number) {
   return Math.min(Math.max(ratio, 0.8), 1.91);
@@ -1179,15 +1193,19 @@ function OrdersTab({
     );
   });
 
-  async function sendPhoto(file: File | undefined) {
+  async function sendPhotos(files: File[]) {
     const id = sendFor;
     setSendFor("");
-    if (!file || !id) return;
+    if (!files.length || !id) return;
+    if (files.length > 6) return notify("Pick at most 6 photos", "error");
     try {
-      const { url: photo } = await uploadAdminImage(file, adminPassword);
-      const res = await api("order", "POST", { id, photo });
+      notify("Uploading…");
+      const photos = await Promise.all(
+        files.map(async (f) => (await uploadAdminImage(await toSquareJpeg(f), adminPassword)).url),
+      );
+      const res = await api("order", "POST", { id, photos });
       if (!res.ok) return notify(res.data?.error || "Could not send", "error");
-      notify("Photo and balance link emailed");
+      notify("Photos and balance link emailed");
       await reload();
     } catch {
       notify("Upload failed", "error");
@@ -1217,9 +1235,10 @@ function OrdersTab({
         ref={photoInput}
         type="file"
         accept="image/*"
+        multiple
         className="hidden"
         onChange={(e) => {
-          sendPhoto(e.target.files?.[0]);
+          sendPhotos(Array.from(e.target.files ?? []));
           e.target.value = "";
         }}
       />
@@ -1353,7 +1372,7 @@ function OrdersTab({
                         photoInput.current?.click();
                       }}
                     >
-                      Email photo + link
+                      Email photos + link
                     </button>
                   ) : null}
                   {o.status !== "paid" ? (
