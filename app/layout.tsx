@@ -4,18 +4,11 @@ import SmoothScroll from "components/motion/smooth-scroll";
 import { GeistSans } from "geist/font/sans";
 import { getCart } from "lib/store";
 import { baseUrl } from "lib/utils";
-import { Anton } from "next/font/google";
 import { ReactNode } from "react";
 import { Toaster } from "sonner";
 import "./globals.css";
 
 const { SITE_NAME } = process.env;
-
-const anton = Anton({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--font-anton",
-});
 
 export const metadata = {
   metadataBase: new URL(baseUrl),
@@ -38,7 +31,7 @@ export default async function RootLayout({
   const cart = getCart();
 
   return (
-    <html lang="en" className={`${GeistSans.variable} ${anton.variable}`}>
+    <html lang="en" className={GeistSans.variable}>
       <body className="bg-cream font-sans text-ink selection:bg-butter selection:text-ink">
         <SmoothScroll>
           <CartProvider cartPromise={cart}>
