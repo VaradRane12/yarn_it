@@ -130,7 +130,9 @@ export async function POST(request: Request) {
     body: JSON.stringify({ payment_status: "balance_pending", payment_reference: rzp.id, updated_at: new Date().toISOString() }),
   });
   if (!res.ok) return NextResponse.json({ error: await res.text() }, { status: 500 });
-  const origin = new URL(request.url).origin;
+  // request.url is the container's bind address (0.0.0.0) under Docker, so use the Host header.
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  const origin = `${request.headers.get("x-forwarded-proto") || "http"}://${host}`;
   const url = `${origin}/checkout/pay?rzp=${rzp.id}&amount=${due}`;
   // With a photo: email the customer the finished piece and the pay link.
   if (photo) {
