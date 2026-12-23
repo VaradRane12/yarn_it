@@ -14,7 +14,6 @@ RUN pnpm config set fetch-timeout 600000 && pnpm i --frozen-lockfile
 # Rebuild the source code only when needed
 FROM base AS builder
 WORKDIR /app
-RUN corepack enable pnpm
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
@@ -22,7 +21,8 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV CI=true
 
-RUN pnpm config set fetch-timeout 600000 && pnpm run build
+# Run Next directly: going through pnpm would download it again on every build.
+RUN node_modules/.bin/next build
 
 # Production image, copy all the files and run next
 FROM base AS runner
