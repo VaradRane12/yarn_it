@@ -2,6 +2,7 @@ import { GridTileImage } from "components/grid/tile";
 import Footer from "components/layout/footer";
 import { Gallery } from "components/product/gallery";
 import { ProductDescription } from "components/product/product-description";
+import { Reviews } from "components/product/reviews";
 import { HIDDEN_PRODUCT_TAG } from "lib/constants";
 import { getProduct, getProductRecommendations } from "lib/store";
 import type { Image } from "lib/store/types";
@@ -103,6 +104,9 @@ export default async function ProductPage(props: {
             </Suspense>
           </div>
         </div>
+        <Suspense fallback={null}>
+          <Reviews handle={product.handle} />
+        </Suspense>
         <RelatedProducts id={product.id} />
       </div>
       <Footer />
