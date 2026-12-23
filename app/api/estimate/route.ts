@@ -267,11 +267,18 @@ export async function POST(request: Request) {
             const { data: publicUrlData } = supabase.storage
               .from("estimate_uploads")
               .getPublicUrl(uploadData.path);
-            imageUrl = publicUrlData.publicUrl;
+            // The database address is private; browsers need the site's own.
+            const publicUrl = process.env.SUPABASE_PUBLIC_URL
+              ? publicUrlData.publicUrl.replace(
+                  supabaseUrl.replace(/\/$/, ""),
+                  process.env.SUPABASE_PUBLIC_URL,
+                )
+              : publicUrlData.publicUrl;
+            imageUrl = publicUrl;
 
             await supabase.from("estimate_history").insert({
               email: email || null,
-              image_url: publicUrlData.publicUrl,
+              image_url: publicUrl,
             });
 
             // Prune to 15 records

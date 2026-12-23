@@ -68,7 +68,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const url = `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/${STORAGE_BUCKET_NAME}/${objectPath}`;
+  const publicBase = process.env.SUPABASE_PUBLIC_URL || supabaseUrl;
+  const url = `${publicBase.replace(/\/$/, "")}/storage/v1/object/public/${STORAGE_BUCKET_NAME}/${objectPath}`;
 
   return NextResponse.json({
     success: true,
