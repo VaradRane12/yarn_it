@@ -3,6 +3,17 @@ const supabaseHostname = supabaseUrl ? new URL(supabaseUrl).hostname : null;
 
 export default {
   output: "standalone",
+  // Self-hosted storage is not reachable from outside, so the site serves its public files.
+  async rewrites() {
+    return supabaseUrl
+      ? [
+          {
+            source: "/storage/v1/object/public/:path*",
+            destination: `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/:path*`,
+          },
+        ]
+      : [];
+  },
   experimental: {
     ppr: true,
     useCache: true,

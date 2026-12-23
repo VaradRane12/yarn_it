@@ -5,7 +5,6 @@ import Showcase from "components/home/showcase";
 import Statement from "components/home/statement";
 import { toShowcaseItem } from "components/home/types";
 import Footer from "components/layout/footer";
-import { defaultSort } from "lib/constants";
 import { getProducts } from "lib/store";
 
 export const metadata = {
@@ -18,10 +17,8 @@ export const metadata = {
 
 export default async function HomePage() {
   const items = (
-    await getProducts({
-      sortKey: defaultSort.sortKey,
-      reverse: defaultSort.reverse,
-    })
+    // Newest first, so a new product makes the eight shown below.
+    await getProducts({ sortKey: "CREATED_AT", reverse: true })
   ).map(toShowcaseItem);
 
   return (
