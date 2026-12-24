@@ -32,6 +32,15 @@ export default async function RootLayout({
 
   return (
     <html lang="en" className={GeistSans.variable}>
+      <head>
+        <link
+          rel="preload"
+          href="/fonts/anton-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin=""
+        />
+      </head>
       <body className="bg-cream font-sans text-ink selection:bg-butter selection:text-ink">
         <SmoothScroll>
           <CartProvider cartPromise={cart}>
