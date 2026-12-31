@@ -103,30 +103,41 @@ def _page_price(html: str) -> float | None:
 assert _page_price("₹999 Rs. 1,199 ₹999 ₹40") == 999.0 and _page_price("no prices") is None
 
 
+_price_cache: dict[str, list[float]] = {}
+
+
 def market_prices(item: str) -> list[float]:
     """What similar handmade items sell for in India, one price per page."""
     item = item.lower().replace("crochet", "").strip()
     if item.endswith(("laptop cover", "laptop case")):
         item = "laptop sleeve"  # what shops call it; the other wordings search badly
-    results = []
+    if item in _price_cache:
+        return _price_cache[item]
+    found: dict[str, float] = {}
     # The search often returns nothing for one phrasing and plenty for another.
     for query in (f"crochet {item} price India", f"buy handmade crochet {item}", f"crochet {item} price India"):
         try:
             results = list(DDGS().text(query, region="in-en", max_results=10))
         except Exception as e:
             print(f"[market] search failed for {query!r}: {e}")
-        if results:
-            break
-    prices = []
-    for r in results:
-        try:
-            html = requests.get(r.get("href", ""), headers=_HEADERS, timeout=8).text
-        except Exception:
             continue
-        price = _page_price(html)
-        if price:
-            prices.append(price)
-    print(f"[market] {query!r}: {prices}")
+        for r in results:
+            url = r.get("href", "")
+            if url in found:
+                continue
+            try:
+                price = _page_price(requests.get(url, headers=_HEADERS, timeout=8).text)
+            except Exception:
+                continue
+            if price:
+                found[url] = price
+        if len(found) >= 3:
+            break
+    prices = list(found.values())
+    print(f"[market] {item!r}: {prices}")
+    if len(prices) >= 3:
+        # shortcut: cache lives until the container restarts, add an expiry if prices go stale
+        _price_cache[item] = prices
     return prices
 
 
