@@ -175,8 +175,8 @@ def calculate_price(agg: AggregatedData, overrides: Optional[dict] = None) -> Pr
     # With enough real listings the market sets the price; the formula is the fallback.
     if len(agg.market_prices_inr) >= 3:
         median = statistics.median(agg.market_prices_inr)
-        suggested_low = max(median * 0.8, min_price)
-        suggested_high = max(median, min_price)
+        suggested_low = max(median * 0.6, min_price)
+        suggested_high = max(median * 0.75, min_price)
 
     return PriceBreakdown(
         hours_low=agg.hours_low,
