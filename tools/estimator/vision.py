@@ -55,6 +55,15 @@ def describe_item(image_bytes: bytes) -> str:
     return res["message"]["content"].strip()
 
 
+def _dedupe_terms(raw: str, limit: int = 6) -> str:
+    """The small model sometimes repeats terms endlessly, which breaks the search."""
+    terms = dict.fromkeys(t.strip().lower() for t in raw.replace("\n", ",").split(",") if t.strip())
+    return ", ".join(list(terms)[:limit])[:200]
+
+
+assert _dedupe_terms("Turtle, turtle,\nplush, ,turtle") == "turtle, plush"
+
+
 def extract_keywords(description: str) -> str:
     """
     Turn the structured description into comma-separated search keywords
@@ -75,11 +84,11 @@ def extract_keywords(description: str) -> str:
         f"Description:\n{description}"
     )
     res = client.chat(
-        options={"temperature": 0},
+        options={"temperature": 0, "num_predict": 80},
         model=TEXT_MODEL,
         messages=[{"role": "user", "content": prompt}],
     )
-    return res["message"]["content"].strip()
+    return _dedupe_terms(res["message"]["content"])
 
 
 def _clamp(value, low: float, high: float) -> float | None:

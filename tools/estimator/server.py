@@ -22,7 +22,7 @@ from typing import Optional
 from config import API_PORT, VISION_MODEL, TEXT_MODEL
 from vision import describe_item, extract_keywords, estimate_effort
 from youtube import search_youtube_tutorials
-from patterns import search_patterns, market_prices
+from patterns import market_prices
 from aggregator import aggregate
 from pricing import DEFAULT_SETTINGS, calculate_price, PriceBreakdown
 
@@ -67,20 +67,15 @@ def process_estimate_job(job_id: str, image_bytes: bytes, dimensions: str, skip_
             step = "YouTube"
             yt_insights = search_youtube_tutorials(keywords)
 
-        step = "patterns"
-        pat_insights = search_patterns(keywords)
         step = "pricing"
-        agg = aggregate(keywords, description, dimensions, yt_insights, pat_insights)
-
-        # Scraped pages ignore the customer's size (and often give nothing), so the
-        # model's size-aware estimate wins; scraped values are the fallback.
+        # No pattern-page scraping: it took minutes and its numbers were overridden below.
+        agg = aggregate(keywords, description, dimensions, yt_insights, [])
         hours, meters, product = estimate_effort(description, dimensions)
         if hours:
             agg.hours_low, agg.hours_high = round(hours * 0.85, 1), round(hours * 1.15, 1)
         if meters:
             agg.yarn_meters = meters
 
-        # Replaces prices scraped from pattern pages, which are mostly unrelated.
         prices = market_prices(product or keywords.split(",")[0].strip())
         agg.market_prices_inr = prices
         agg.market_low_inr, agg.market_high_inr = (min(prices), max(prices)) if prices else (None, None)
