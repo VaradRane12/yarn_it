@@ -48,6 +48,7 @@ def describe_item(image_bytes: bytes) -> str:
         "Apparent size: <tiny / small / medium / large>"
     )
     res = client.chat(
+        options={"temperature": 0},
         model=VISION_MODEL,
         messages=[{"role": "user", "content": prompt, "images": [b64]}],
     )
@@ -74,6 +75,7 @@ def extract_keywords(description: str) -> str:
         f"Description:\n{description}"
     )
     res = client.chat(
+        options={"temperature": 0},
         model=TEXT_MODEL,
         messages=[{"role": "user", "content": prompt}],
     )
@@ -101,6 +103,7 @@ def estimate_effort(description: str, dimensions: str) -> tuple[float | None, in
         f"Size: {dimensions}\nItem:\n{description}"
     )
     res = _client().chat(
+        options={"temperature": 0},
         model=TEXT_MODEL,
         messages=[{"role": "user", "content": prompt}],
         format="json",
