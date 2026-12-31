@@ -72,16 +72,13 @@ def process_estimate_job(job_id: str, image_bytes: bytes, dimensions: str, skip_
         step = "pricing"
         agg = aggregate(keywords, description, dimensions, yt_insights, pat_insights)
 
-        # Without online data the aggregator assumes 2-3 h and no yarn for every item.
-        found = yt_insights + pat_insights
-        need_hours = not any(i.hours_low or i.hours_high for i in found)
-        need_yarn = not (agg.yarn_meters or agg.yarn_grams)
-        if need_hours or need_yarn:
-            hours, meters = estimate_effort(description, dimensions)
-            if need_hours and hours:
-                agg.hours_low, agg.hours_high = round(hours * 0.85, 1), round(hours * 1.15, 1)
-            if need_yarn and meters:
-                agg.yarn_meters = meters
+        # Scraped pages ignore the customer's size (and often give nothing), so the
+        # model's size-aware estimate wins; scraped values are the fallback.
+        hours, meters = estimate_effort(description, dimensions)
+        if hours:
+            agg.hours_low, agg.hours_high = round(hours * 0.85, 1), round(hours * 1.15, 1)
+        if meters:
+            agg.yarn_meters = meters
         result: PriceBreakdown = calculate_price(agg, pricing)
 
         jobs[job_id]["status"] = "completed"
