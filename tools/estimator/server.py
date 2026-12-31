@@ -74,14 +74,14 @@ def process_estimate_job(job_id: str, image_bytes: bytes, dimensions: str, skip_
 
         # Scraped pages ignore the customer's size (and often give nothing), so the
         # model's size-aware estimate wins; scraped values are the fallback.
-        hours, meters = estimate_effort(description, dimensions)
+        hours, meters, product = estimate_effort(description, dimensions)
         if hours:
             agg.hours_low, agg.hours_high = round(hours * 0.85, 1), round(hours * 1.15, 1)
         if meters:
             agg.yarn_meters = meters
 
         # Replaces prices scraped from pattern pages, which are mostly unrelated.
-        prices = market_prices(keywords.split(",")[0].strip())
+        prices = market_prices(product or keywords.split(",")[0].strip())
         agg.market_prices_inr = prices
         agg.market_low_inr, agg.market_high_inr = (min(prices), max(prices)) if prices else (None, None)
         result: PriceBreakdown = calculate_price(agg, pricing)

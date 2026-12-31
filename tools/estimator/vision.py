@@ -88,11 +88,13 @@ def _clamp(value, low: float, high: float) -> float | None:
     return min(max(number, low), high) if number > 0 else None
 
 
-def estimate_effort(description: str, dimensions: str) -> tuple[float | None, int | None]:
-    """Hours and yarn metres judged from the item and its size, for when no online data exists."""
+def estimate_effort(description: str, dimensions: str) -> tuple[float | None, int | None, str]:
+    """Hours, yarn metres and product type, judged from the item and the customer's size text."""
     prompt = (
         "Estimate the work to crochet this item by hand at the requested size.\n"
-        'Reply with JSON only: {"hours": <number>, "yarn_meters": <number>}\n'
+        'Reply with JSON only: {"product": "<what it is used as>", "hours": <number>, "yarn_meters": <number>}\n'
+        "product is 1-3 words a shopper would search, such as laptop sleeve, phone pouch, plush toy, "
+        "keychain or baby blanket. Name the use, not the decoration. Trust the size text over the photo.\n"
         "Reference: small keychain 1-2 hours, 30 m. 15 cm amigurumi 4-6 hours, 120 m. "
         "Phone pouch 3 hours, 90 m. 16 inch laptop sleeve 10-12 hours, 450 m. "
         "Baby blanket 25 hours, 1200 m.\n\n"
@@ -109,8 +111,8 @@ def estimate_effort(description: str, dimensions: str) -> tuple[float | None, in
         meters = _clamp(data.get("yarn_meters"), 10, 3000)
     except (ValueError, AttributeError):
         print(f"[effort] unusable reply: {res['message']['content']!r}")
-        return None, None
-    return hours, int(meters) if meters else None
+        return None, None, ""
+    return hours, int(meters) if meters else None, str(data.get("product") or "").strip()[:40]
 
 
 assert _clamp("12", 0.5, 80) == 12.0 and _clamp(999, 0.5, 80) == 80 and _clamp([1], 0.5, 80) is None
