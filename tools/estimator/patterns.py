@@ -105,12 +105,18 @@ assert _page_price("₹999 Rs. 1,199 ₹999 ₹40") == 999.0 and _page_price("no
 
 def market_prices(item: str) -> list[float]:
     """What similar handmade items sell for in India, one price per page."""
-    query = f"{item if 'crochet' in item.lower() else 'crochet ' + item} price India"
-    try:
-        results = list(DDGS().text(query, region="in-en", max_results=10))
-    except Exception as e:
-        print(f"[market] search failed for {query!r}: {e}")
-        return []
+    item = item.lower().replace("crochet", "").strip()
+    if item.endswith(("laptop cover", "laptop case")):
+        item = "laptop sleeve"  # what shops call it; the other wordings search badly
+    results = []
+    # The search often returns nothing for one phrasing and plenty for another.
+    for query in (f"crochet {item} price India", f"buy handmade crochet {item}", f"crochet {item} price India"):
+        try:
+            results = list(DDGS().text(query, region="in-en", max_results=10))
+        except Exception as e:
+            print(f"[market] search failed for {query!r}: {e}")
+        if results:
+            break
     prices = []
     for r in results:
         try:
