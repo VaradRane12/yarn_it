@@ -8,6 +8,7 @@ Materials counted: yarn only.
 """
 from __future__ import annotations
 
+import statistics
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -171,12 +172,11 @@ def calculate_price(agg: AggregatedData, overrides: Optional[dict] = None) -> Pr
     suggested_low = max(total_low * st["markup_multiplier"], min_price)
     suggested_high = max(total_high * st["markup_multiplier"], min_price)
 
-    # Nudge suggested price toward market if market data is available
-    if agg.market_low_inr and agg.market_high_inr:
-        market_mid = (agg.market_low_inr + agg.market_high_inr) / 2
-        # Blend: 70% formula, 30% market signal
-        suggested_low = max(suggested_low * 0.7 + market_mid * 0.3 * 0.9, min_price)
-        suggested_high = max(suggested_high * 0.7 + market_mid * 0.3 * 1.1, min_price)
+    # With enough real listings the market sets the price; the formula is the fallback.
+    if len(agg.market_prices_inr) >= 3:
+        median = statistics.median(agg.market_prices_inr)
+        suggested_low = max(median * 0.8, min_price)
+        suggested_high = max(median, min_price)
 
     return PriceBreakdown(
         hours_low=agg.hours_low,

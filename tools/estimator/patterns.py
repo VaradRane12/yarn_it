@@ -12,6 +12,10 @@ No regex — LLM does all the extraction.
 """
 from __future__ import annotations
 
+from collections import Counter
+
+import re
+
 import json
 from dataclasses import dataclass, field
 from typing import Optional
@@ -82,6 +86,42 @@ def _numbers(values) -> list[float]:
 
 assert _numbers([350, None, "200", "n/a"]) == [350.0, 200.0]
 assert _numbers(None) == []
+
+
+_PRICE_RE = re.compile(
+    r'(?:₹|Rs\.?\s?|INR\s?|"priceCurrency"\s*:\s*"INR"[^}]{0,60}?"price"\s*:\s*"?)\s?(\d[\d,]{2,6})'
+)
+
+
+def _page_price(html: str) -> float | None:
+    """The price a page repeats most, which on a shop page is the product's own."""
+    prices = [float(m.replace(",", "")) for m in _PRICE_RE.findall(html)]
+    prices = [p for p in prices if 150 <= p <= 10_000]
+    return Counter(prices).most_common(1)[0][0] if prices else None
+
+
+assert _page_price("₹999 Rs. 1,199 ₹999 ₹40") == 999.0 and _page_price("no prices") is None
+
+
+def market_prices(item: str) -> list[float]:
+    """What similar handmade items sell for in India, one price per page."""
+    query = f"{item if 'crochet' in item.lower() else 'crochet ' + item} price India"
+    try:
+        results = list(DDGS().text(query, region="in-en", max_results=10))
+    except Exception as e:
+        print(f"[market] search failed for {query!r}: {e}")
+        return []
+    prices = []
+    for r in results:
+        try:
+            html = requests.get(r.get("href", ""), headers=_HEADERS, timeout=8).text
+        except Exception:
+            continue
+        price = _page_price(html)
+        if price:
+            prices.append(price)
+    print(f"[market] {query!r}: {prices}")
+    return prices
 
 
 def _extract_with_llm(text: str, url: str) -> dict:

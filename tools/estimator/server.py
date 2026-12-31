@@ -22,7 +22,7 @@ from typing import Optional
 from config import API_PORT, VISION_MODEL, TEXT_MODEL
 from vision import describe_item, extract_keywords, estimate_effort
 from youtube import search_youtube_tutorials
-from patterns import search_patterns
+from patterns import search_patterns, market_prices
 from aggregator import aggregate
 from pricing import DEFAULT_SETTINGS, calculate_price, PriceBreakdown
 
@@ -79,6 +79,11 @@ def process_estimate_job(job_id: str, image_bytes: bytes, dimensions: str, skip_
             agg.hours_low, agg.hours_high = round(hours * 0.85, 1), round(hours * 1.15, 1)
         if meters:
             agg.yarn_meters = meters
+
+        # Replaces prices scraped from pattern pages, which are mostly unrelated.
+        prices = market_prices(keywords.split(",")[0].strip())
+        agg.market_prices_inr = prices
+        agg.market_low_inr, agg.market_high_inr = (min(prices), max(prices)) if prices else (None, None)
         result: PriceBreakdown = calculate_price(agg, pricing)
 
         jobs[job_id]["status"] = "completed"
