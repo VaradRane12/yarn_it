@@ -117,7 +117,7 @@ def aggregate(
             all_hours_low.append(float(v.hours_low))
         if _to_float(v.hours_high):
             all_hours_high.append(float(v.hours_high))
-        if v.safety_eyes_mm:
+        if _to_float(v.safety_eyes_mm):
             all_safety_eyes.append(int(float(v.safety_eyes_mm)))
         all_yarn_weights.extend(v.yarn_weights)
 
@@ -141,7 +141,10 @@ def aggregate(
     agg.hook_mm = _median_of(all_hook)
     agg.yarn_grams = int(_median_of(all_grams)) if _median_of(all_grams) else None
     agg.yarn_meters = int(_median_of(all_meters)) if _median_of(all_meters) else None
-    agg.yarn_weight = _most_common(all_yarn_weights)
+    # The LLM sometimes returns a list for yarn_weight, which arrives here nested.
+    agg.yarn_weight = _most_common(
+        [w for x in all_yarn_weights for w in (x if isinstance(x, list) else [x]) if isinstance(w, str)]
+    )
     agg.safety_eyes_mm = int(statistics.median(all_safety_eyes)) if all_safety_eyes else None
 
     # Hours: default to sensible range if nothing found

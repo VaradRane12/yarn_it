@@ -7,6 +7,7 @@ Step 2: Text LLM cleans that description into search-friendly keywords.
 from __future__ import annotations
 
 import base64
+import json
 import ollama
 
 from config import OLLAMA_HOST, VISION_MODEL, TEXT_MODEL
@@ -77,6 +78,42 @@ def extract_keywords(description: str) -> str:
         messages=[{"role": "user", "content": prompt}],
     )
     return res["message"]["content"].strip()
+
+
+def _clamp(value, low: float, high: float) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return min(max(number, low), high) if number > 0 else None
+
+
+def estimate_effort(description: str, dimensions: str) -> tuple[float | None, int | None]:
+    """Hours and yarn metres judged from the item and its size, for when no online data exists."""
+    prompt = (
+        "Estimate the work to crochet this item by hand at the requested size.\n"
+        'Reply with JSON only: {"hours": <number>, "yarn_meters": <number>}\n'
+        "Reference: small keychain 1-2 hours, 30 m. 15 cm amigurumi 4-6 hours, 120 m. "
+        "Phone pouch 3 hours, 90 m. 16 inch laptop sleeve 10-12 hours, 450 m. "
+        "Baby blanket 25 hours, 1200 m.\n\n"
+        f"Size: {dimensions}\nItem:\n{description}"
+    )
+    res = _client().chat(
+        model=TEXT_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        format="json",
+    )
+    try:
+        data = json.loads(res["message"]["content"])
+        hours = _clamp(data.get("hours"), 0.5, 80)
+        meters = _clamp(data.get("yarn_meters"), 10, 3000)
+    except (ValueError, AttributeError):
+        print(f"[effort] unusable reply: {res['message']['content']!r}")
+        return None, None
+    return hours, int(meters) if meters else None
+
+
+assert _clamp("12", 0.5, 80) == 12.0 and _clamp(999, 0.5, 80) == 80 and _clamp([1], 0.5, 80) is None
 
 
 def describe_and_extract(image_bytes: bytes) -> tuple[str, str]:

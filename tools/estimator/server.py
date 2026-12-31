@@ -20,7 +20,7 @@ import uuid
 from typing import Optional
 
 from config import API_PORT, VISION_MODEL, TEXT_MODEL
-from vision import describe_item, extract_keywords
+from vision import describe_item, extract_keywords, estimate_effort
 from youtube import search_youtube_tutorials
 from patterns import search_patterns
 from aggregator import aggregate
@@ -71,6 +71,17 @@ def process_estimate_job(job_id: str, image_bytes: bytes, dimensions: str, skip_
         pat_insights = search_patterns(keywords)
         step = "pricing"
         agg = aggregate(keywords, description, dimensions, yt_insights, pat_insights)
+
+        # Without online data the aggregator assumes 2-3 h and no yarn for every item.
+        found = yt_insights + pat_insights
+        need_hours = not any(i.hours_low or i.hours_high for i in found)
+        need_yarn = not (agg.yarn_meters or agg.yarn_grams)
+        if need_hours or need_yarn:
+            hours, meters = estimate_effort(description, dimensions)
+            if need_hours and hours:
+                agg.hours_low, agg.hours_high = round(hours * 0.85, 1), round(hours * 1.15, 1)
+            if need_yarn and meters:
+                agg.yarn_meters = meters
         result: PriceBreakdown = calculate_price(agg, pricing)
 
         jobs[job_id]["status"] = "completed"
