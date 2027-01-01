@@ -1642,11 +1642,11 @@ function OrderEmailForm({
 }) {
   const saved = product?.making_email as SavedEmail | null | undefined;
   const [steps, setSteps] = useState<MakingStep[]>(
-    saved?.steps?.length ? saved.steps.map((s) => ({ ...s, photos: [] })) : [EMPTY_STEP],
+    saved?.steps?.length ? saved.steps : [EMPTY_STEP],
   );
   const [askShipping, setAskShipping] = useState(false);
-  const [message, setMessage] = useState("");
-  const [photos, setPhotos] = useState<string[]>([]);
+  const [message, setMessage] = useState(saved?.message ?? "");
+  const [photos, setPhotos] = useState<string[]>(saved?.photos ?? []);
   const [uploading, setUploading] = useState(0);
   const [sending, setSending] = useState(false);
 
@@ -1702,24 +1702,10 @@ function OrderEmailForm({
   return (
     <div className="mt-3 grid gap-6 border-t border-neutral-100 pt-4 lg:grid-cols-2">
       <div className="space-y-5">
-        {saved?.steps?.length ? (
-          <div className="text-sm">
-            <button
-              className={btnPrimary}
-              type="button"
-              disabled={uploading > 0}
-              onClick={() => {
-                setMessage(saved.message);
-                setPhotos(saved.photos);
-                setSteps(saved.steps);
-              }}
-            >
-              Load last {product.title} email
-            </button>
-            <p className="mt-1 text-xs text-neutral-500">
-              Fills in the message, photos and steps. Check the message before sending.
-            </p>
-          </div>
+        {saved ? (
+          <p className="text-xs text-neutral-500">
+            Filled in from the last {product.title} email. Check the message before sending.
+          </p>
         ) : null}
         <Field label="Your message">
           <textarea
@@ -1745,7 +1731,7 @@ function OrderEmailForm({
         <div className="text-sm">
           <p className="font-medium text-neutral-800">How it was made (optional)</p>
           <p className="mb-2 text-xs text-neutral-500">
-            Step names and times fill in by themselves next time you send this product.
+            Steps, times and photos fill in by themselves next time you send this product.
           </p>
           <div className="space-y-3">
             {steps.map((s, i) => (
