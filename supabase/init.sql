@@ -137,3 +137,12 @@ CREATE TABLE IF NOT EXISTS reviews (
   PRIMARY KEY (order_id, product_handle)
 );
 ALTER TABLE reviews ENABLE ROW LEVEL SECURITY;
+
+-- Anyone can review from the product page: those rows have an email and no order.
+ALTER TABLE reviews DROP CONSTRAINT IF EXISTS reviews_pkey;
+ALTER TABLE reviews ALTER COLUMN order_id DROP NOT NULL;
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS id UUID DEFAULT gen_random_uuid();
+ALTER TABLE reviews ADD PRIMARY KEY (id);
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS email TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS reviews_order_product ON reviews (order_id, product_handle);
+CREATE UNIQUE INDEX IF NOT EXISTS reviews_email_product ON reviews (email, product_handle);

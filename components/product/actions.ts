@@ -1,12 +1,13 @@
 "use server";
 
 import { isValidEmail } from "lib/email";
-import { findPaidOrderId, reviewsApi } from "lib/reviews";
+import { reviewsApi } from "lib/reviews";
+import { getProduct } from "lib/store";
 import { revalidatePath } from "next/cache";
 
 export type ReviewState = { ok: boolean; message: string } | null;
 
-/** Saves a review when the email matches a paid order for this product. */
+/** Anyone can review, once per email and product. */
 export async function submitReview(
   handle: string,
   _prev: ReviewState,
@@ -25,17 +26,13 @@ export async function submitReview(
     return fail("Please pick a rating.");
 
   try {
-    const orderId = await findPaidOrderId(email, handle);
-    if (!orderId)
-      return fail(
-        "We couldn't find a paid order for this with that email. Use the one you ordered with.",
-      );
+    if (!(await getProduct(handle))) return fail("Product not found.");
 
     // Plain insert: an email alone must not overwrite an existing review.
     const res = await reviewsApi("reviews", {
       method: "POST",
       body: JSON.stringify({
-        order_id: orderId,
+        email,
         product_handle: handle,
         name,
         rating,

@@ -53,9 +53,7 @@ export function ReviewForm({ handle }: { handle: string }) {
           />
         </label>
       </div>
-      <p className="text-sm">
-        Use the email you ordered with. We never show it.
-      </p>
+      <p className="text-sm">We never show your email.</p>
       <label className="block">
         <span className="field-label">Rating</span>
         <select name="rating" required defaultValue="5" className="field">
