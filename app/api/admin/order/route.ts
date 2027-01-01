@@ -3,7 +3,7 @@ import {
   MISSING_ORDERS_TABLE_HINT,
   MISSING_ORDERS_TABLE_MESSAGE,
 } from "lib/store/order-errors";
-import { balanceEmailHtml, reviewEmailHtml } from "lib/balance-email";
+import { type MakingStep, orderReadyEmailHtml, reviewEmailHtml } from "lib/balance-email";
 import { isValidEmail, sendEmail } from "lib/email";
 import { createRazorpayOrder } from "lib/razorpay";
 import { reviewToken } from "lib/reviews";
@@ -113,7 +113,23 @@ function publicOrigin(request: Request) {
   return `${request.headers.get("x-forwarded-proto") || "http"}://${host}`;
 }
 
+const cleanPhotos = (raw: unknown, max: number): string[] =>
+  Array.isArray(raw)
+    ? raw.filter((p) => typeof p === "string" && /^https?:\/\//.test(p)).slice(0, max)
+    : [];
+
+const cleanSteps = (raw: unknown): MakingStep[] =>
+  (Array.isArray(raw) ? raw : [])
+    .map((s) => ({
+      name: String(s?.name ?? "").trim().slice(0, 80),
+      minutes: Math.min(Math.max(Math.round(Number(s?.minutes) || 0), 0), 60000),
+      photos: cleanPhotos(s?.photos, 4),
+    }))
+    .filter((s) => s.name)
+    .slice(0, 15);
+
 // Default: creates a Razorpay order for the remaining balance and returns the pay link.
+// With a message, photos or making steps: also emails them to the customer (fully paid orders get no pay link).
 // With `review: true`: emails the customer a review link instead.
 export async function POST(request: Request) {
   if (!guard(request))
@@ -121,12 +137,13 @@ export async function POST(request: Request) {
   const { supabaseUrl, supabaseKey } = getSupabaseEnv();
   if (!supabaseUrl || !supabaseKey)
     return NextResponse.json({ error: "Supabase not configured" }, { status: 500 });
-  const { id, photos: raw, review } = await request.json().catch(() => ({}));
+  const body = await request.json().catch(() => ({}));
+  const { id, review } = body;
   const base = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/orders?id=eq.${encodeURIComponent(id || "")}`;
   const h = { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` };
   const [order] = await (await fetch(`${base}&select=id,payment_status,balance_amount,customer_email,guest_email`, { headers: h, cache: "no-store" })).json();
+  const email = String(order?.customer_email || order?.guest_email || "").trim();
   if (review) {
-    const email = String(order?.customer_email || order?.guest_email || "").trim();
     if (order?.payment_status !== "paid" || !isValidEmail(email))
       return NextResponse.json({ error: "Order must be paid and have a customer email" }, { status: 400 });
     await sendEmail({
@@ -140,13 +157,28 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ emailed: true });
   }
+  const message = String(body.message ?? "").trim().slice(0, 2000);
+  const photos = cleanPhotos(body.photos, 6);
+  const steps = cleanSteps(body.steps);
+  const wantsEmail = Boolean(message || photos.length || steps.length);
+  if (wantsEmail && !isValidEmail(email))
+    return NextResponse.json({ error: "Order has no customer email" }, { status: 400 });
+  const sendReady = (pay: { due?: number; payUrl?: string }) =>
+    sendEmail({
+      to: email,
+      subject: `Your Yarn it order ${id} is ready`,
+      replyTo: process.env.NEXT_PUBLIC_OWNER_EMAIL,
+      html: orderReadyEmailHtml({ orderId: order.id, photos, message, steps, ...pay }),
+    }).catch(() => false);
+  const emailFailed = () =>
+    NextResponse.json({ error: "Email could not be sent" }, { status: 502 });
+
+  if (wantsEmail && order.payment_status === "paid")
+    return (await sendReady({})) ? NextResponse.json({ emailed: true }) : emailFailed();
+
   const due = Number(order?.balance_amount);
   if (!order || !["deposit_paid", "balance_pending"].includes(order.payment_status) || !(due > 0))
     return NextResponse.json({ error: "No balance due" }, { status: 400 });
-  const photos = Array.isArray(raw) ? raw.filter((p) => typeof p === "string").slice(0, 6) : [];
-  const email = String(order.customer_email || order.guest_email || "").trim();
-  if (photos.length && !isValidEmail(email))
-    return NextResponse.json({ error: "Order has no customer email" }, { status: 400 });
   const rzp = await createRazorpayOrder(due, id).catch(() => null);
   if (!rzp) return NextResponse.json({ error: "Could not start payment" }, { status: 502 });
   const res = await fetch(base, {
@@ -156,14 +188,6 @@ export async function POST(request: Request) {
   });
   if (!res.ok) return NextResponse.json({ error: await res.text() }, { status: 500 });
   const url = `${publicOrigin(request)}/checkout/pay?rzp=${rzp.id}&amount=${due}`;
-  // With photos: email the customer the finished piece and the pay link.
-  if (photos.length) {
-    await sendEmail({
-      to: email,
-      subject: `Your Yarn it order ${id} is ready`,
-      replyTo: process.env.NEXT_PUBLIC_OWNER_EMAIL,
-      html: balanceEmailHtml({ orderId: order.id, due, payUrl: url, photos }),
-    });
-  }
-  return NextResponse.json({ url, emailed: photos.length > 0 });
+  if (wantsEmail && !(await sendReady({ due, payUrl: url }))) return emailFailed();
+  return NextResponse.json({ url, emailed: wantsEmail });
 }

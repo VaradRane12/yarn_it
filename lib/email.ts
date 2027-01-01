@@ -23,11 +23,11 @@ export async function sendEmail({
   html: string;
   replyTo?: string;
   attachments?: { filename: string; content: string }[]; // content is base64
-}) {
+}): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     console.warn(`[email] RESEND_API_KEY not set, skipping "${subject}"`);
-    return;
+    return false;
   }
 
   const res = await fetch("https://api.resend.com/emails", {
@@ -48,8 +48,9 @@ export async function sendEmail({
 
   if (!res.ok) {
     console.error(`[email] Resend ${res.status}: ${await res.text()}`);
-    return;
+    return false;
   }
   const { id } = (await res.json()) as { id?: string };
   console.log(`[email] sent "${subject}" (resend id ${id})`);
+  return true;
 }

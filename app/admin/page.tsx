@@ -1,9 +1,10 @@
 "use client";
 
 import EstimatorPricing from "components/admin/estimator-pricing";
+import { formatMinutes, type MakingStep, orderReadyEmailHtml } from "lib/balance-email";
 import { DEFAULT_CURRENCY_CODE } from "lib/constants";
 import { buildVariants, setOption } from "lib/variants";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 type AdminImage = {
@@ -166,15 +167,14 @@ async function uploadAdminImage(
   return { url: json.url, altText: file.name, width: 1200, height: 1200 };
 }
 
-// Email clients can't crop, so crop to a fixed square before uploading.
-async function toSquareJpeg(file: File, size = 600) {
+// Phone photos are several MB: shrink before they go in an email.
+async function toEmailJpeg(file: File) {
   const img = await createImageBitmap(file);
-  const side = Math.min(img.width, img.height);
+  const scale = Math.min(1, 1000 / Math.max(img.width, img.height));
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  canvas
-    .getContext("2d")!
-    .drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85));
   if (!blob) throw new Error("Could not process image");
   return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
@@ -1324,7 +1324,6 @@ function OrdersTab({
   reload: () => Promise<void>;
 }) {
   const [sendFor, setSendFor] = useState("");
-  const photoInput = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<(typeof ORDER_FILTERS)[number]>("all");
   const [query, setQuery] = useState("");
 
@@ -1338,25 +1337,6 @@ function OrdersTab({
           .includes(q))
     );
   });
-
-  async function sendPhotos(files: File[]) {
-    const id = sendFor;
-    setSendFor("");
-    if (!files.length || !id) return;
-    if (files.length > 6) return notify("Pick at most 6 photos", "error");
-    try {
-      notify("Uploading…");
-      const photos = await Promise.all(
-        files.map(async (f) => (await uploadAdminImage(await toSquareJpeg(f), adminPassword)).url),
-      );
-      const res = await api("order", "POST", { id, photos });
-      if (!res.ok) return notify(res.data?.error || "Could not send", "error");
-      notify("Photos and balance link emailed");
-      await reload();
-    } catch {
-      notify("Upload failed", "error");
-    }
-  }
 
   async function sendReview(id: string) {
     if (!confirm("Email this customer a review request?")) return;
@@ -1384,17 +1364,6 @@ function OrdersTab({
 
   return (
     <div>
-      <input
-        ref={photoInput}
-        type="file"
-        accept="image/*"
-        multiple
-        className="hidden"
-        onChange={(e) => {
-          sendPhotos(Array.from(e.target.files ?? []));
-          e.target.value = "";
-        }}
-      />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {ORDER_FILTERS.map((f) => (
           <button
@@ -1521,16 +1490,14 @@ function OrdersTab({
                       Balance link (₹{o.balance_amount})
                     </button>
                   ) : null}
-                  {["deposit_paid", "balance_pending"].includes(o.payment_status) ? (
+                  {["deposit_paid", "balance_pending", "paid"].includes(o.payment_status) ? (
                     <button
                       className={btnGhost}
                       type="button"
-                      onClick={() => {
-                        setSendFor(o.id);
-                        photoInput.current?.click();
-                      }}
+                      aria-expanded={sendFor === o.id}
+                      onClick={() => setSendFor(sendFor === o.id ? "" : o.id)}
                     >
-                      Email photos + link
+                      {o.payment_status === "paid" ? "Email photos + message" : "Email photos + pay link"}
                     </button>
                   ) : null}
                   {o.status !== "paid" ? (
@@ -1564,11 +1531,282 @@ function OrdersTab({
                     </button>
                   ) : null}
                 </div>
+                {sendFor === o.id ? (
+                  <OrderEmailForm
+                    api={api}
+                    adminPassword={adminPassword}
+                    notify={notify}
+                    order={o}
+                    onSent={async () => {
+                      setSendFor("");
+                      await reload();
+                    }}
+                  />
+                ) : null}
               </div>
             );
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+function PhotoPicker({
+  label,
+  max,
+  photos,
+  onAdd,
+  onRemove,
+}: {
+  label: string;
+  max: number;
+  photos: string[];
+  onAdd: (files: File[]) => void;
+  onRemove: (url: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {photos.map((url) => (
+        <button
+          key={url}
+          type="button"
+          aria-label="Remove photo"
+          title="Remove photo"
+          className="group relative"
+          onClick={() => onRemove(url)}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt="" className="h-16 w-16 rounded-lg object-cover" />
+          <span className="absolute -right-1 -top-1 rounded-full bg-neutral-900 px-1.5 text-xs text-white">
+            ×
+          </span>
+        </button>
+      ))}
+      {photos.length < max ? (
+        <label className={`${btnGhost} cursor-pointer focus-within:ring-2 focus-within:ring-neutral-900`}>
+          {label}
+          <input
+            className="sr-only"
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={(e) => {
+              const files = Array.from(e.target.files || []);
+              e.target.value = "";
+              if (files.length > max - photos.length)
+                toast.error(`At most ${max} photos here`);
+              onAdd(files.slice(0, max - photos.length));
+            }}
+          />
+        </label>
+      ) : null}
+    </div>
+  );
+}
+
+const EMPTY_STEP: MakingStep = { name: "", minutes: 0, photos: [] };
+
+function OrderEmailForm({
+  api,
+  adminPassword,
+  notify,
+  order,
+  onSent,
+}: {
+  api: Api;
+  adminPassword: string;
+  notify: Toast;
+  order: any;
+  onSent: () => Promise<void>;
+}) {
+  // shortcut: step names and times are remembered per product in this browser only; move to the DB if more devices need them.
+  const stepsKey = `yi-steps:${order.cart_snapshot?.lines?.[0]?.merchandise?.product?.handle || "custom"}`;
+  const [steps, setSteps] = useState<MakingStep[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(stepsKey) || "") || [EMPTY_STEP];
+    } catch {
+      return [EMPTY_STEP];
+    }
+  });
+  const [message, setMessage] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(0);
+  const [sending, setSending] = useState(false);
+
+  const to = order.customer_email || order.guest_email;
+  const isPaid = order.payment_status === "paid";
+  const named = steps.filter((s) => s.name.trim());
+  const total = named.reduce((sum, s) => sum + s.minutes, 0);
+
+  const editStep = (i: number, change: (s: MakingStep) => Partial<MakingStep>) =>
+    setSteps((all) => all.map((s, n) => (n === i ? { ...s, ...change(s) } : s)));
+
+  async function upload(files: File[], add: (urls: string[]) => void) {
+    if (!files.length) return;
+    setUploading((n) => n + 1);
+    try {
+      add(
+        await Promise.all(
+          files.map(async (f) => (await uploadAdminImage(await toEmailJpeg(f), adminPassword)).url),
+        ),
+      );
+    } catch {
+      notify("Photo upload failed", "error");
+    } finally {
+      setUploading((n) => n - 1);
+    }
+  }
+
+  async function send() {
+    if (steps.some((s) => !s.name.trim() && (s.minutes || s.photos.length)))
+      return notify("Give every step a name", "error");
+    if (!message.trim() && !photos.length && !named.length)
+      return notify("Add a message, a photo or a step first", "error");
+    setSending(true);
+    try {
+      const res = await api("order", "POST", { id: order.id, message, photos, steps: named });
+      if (!res.ok) return notify(res.data?.error || "Could not send", "error");
+      try {
+        if (named.length)
+          localStorage.setItem(stepsKey, JSON.stringify(named.map((s) => ({ ...s, photos: [] }))));
+      } catch {
+        // storage unavailable; steps are just not remembered
+      }
+      notify(`Email sent to ${to}`);
+      await onSent();
+    } catch {
+      notify("Could not send", "error");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="mt-3 grid gap-6 border-t border-neutral-100 pt-4 lg:grid-cols-2">
+      <div className="space-y-5">
+        <Field label="Your message">
+          <textarea
+            className={inputCls}
+            rows={4}
+            maxLength={2000}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+          />
+        </Field>
+
+        <div className="text-sm">
+          <p className="mb-2 font-medium text-neutral-800">Finished photos</p>
+          <PhotoPicker
+            label="Add photos"
+            max={6}
+            photos={photos}
+            onAdd={(files) => upload(files, (urls) => setPhotos((p) => [...p, ...urls]))}
+            onRemove={(url) => setPhotos((p) => p.filter((x) => x !== url))}
+          />
+        </div>
+
+        <div className="text-sm">
+          <p className="font-medium text-neutral-800">How it was made (optional)</p>
+          <p className="mb-2 text-xs text-neutral-500">
+            Step names and times fill in by themselves next time you send this product.
+          </p>
+          <div className="space-y-3">
+            {steps.map((s, i) => (
+              <div key={i} className="space-y-2 rounded-lg border border-neutral-200 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    className={`${inputCls} min-w-40 flex-1`}
+                    aria-label={`Step ${i + 1} name`}
+                    placeholder="e.g. Head with the antenna"
+                    maxLength={80}
+                    value={s.name}
+                    onChange={(e) => editStep(i, () => ({ name: e.target.value }))}
+                  />
+                  {(["hr", "min"] as const).map((unit) => (
+                    <label key={unit} className="flex items-center gap-1 text-neutral-600">
+                      <input
+                        className={`${inputCls} !w-16`}
+                        type="number"
+                        min={0}
+                        max={unit === "min" ? 59 : 999}
+                        aria-label={`Step ${i + 1} ${unit === "hr" ? "hours" : "minutes"}`}
+                        value={(unit === "hr" ? Math.floor(s.minutes / 60) : s.minutes % 60) || ""}
+                        onChange={(e) => {
+                          const n = Math.max(0, Math.floor(Number(e.target.value) || 0));
+                          editStep(i, (old) => ({
+                            minutes:
+                              unit === "hr"
+                                ? Math.min(n, 999) * 60 + (old.minutes % 60)
+                                : old.minutes - (old.minutes % 60) + Math.min(n, 59),
+                          }));
+                        }}
+                      />
+                      {unit}
+                    </label>
+                  ))}
+                </div>
+                <div className="flex items-end justify-between gap-2">
+                  <PhotoPicker
+                    label="Add photos"
+                    max={4}
+                    photos={s.photos}
+                    onAdd={(files) =>
+                      upload(files, (urls) =>
+                        editStep(i, (old) => ({ photos: [...old.photos, ...urls] })),
+                      )
+                    }
+                    onRemove={(url) =>
+                      editStep(i, (old) => ({ photos: old.photos.filter((x) => x !== url) }))
+                    }
+                  />
+                  <button
+                    className={btnDanger}
+                    type="button"
+                    disabled={uploading > 0}
+                    onClick={() => setSteps((all) => all.filter((_, n) => n !== i))}
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 flex items-center justify-between">
+            <button
+              className={btnGhost}
+              type="button"
+              disabled={steps.length >= 15}
+              onClick={() => setSteps((all) => [...all, EMPTY_STEP])}
+            >
+              Add step
+            </button>
+            {total ? <span className="font-medium">Total: {formatMinutes(total)}</span> : null}
+          </div>
+        </div>
+
+        <button
+          className={btnPrimary}
+          type="button"
+          disabled={sending || uploading > 0 || !to}
+          onClick={send}
+        >
+          {uploading ? "Uploading…" : sending ? "Sending…" : to ? `Send to ${to}` : "No customer email"}
+        </button>
+      </div>
+
+      <iframe
+        title="Email preview"
+        sandbox=""
+        className="h-[40rem] w-full rounded-lg border border-neutral-200"
+        srcDoc={orderReadyEmailHtml({
+          orderId: order.id,
+          message: message.trim(),
+          photos,
+          steps: named,
+          ...(isPaid ? {} : { due: Number(order.balance_amount), payUrl: "#" }),
+        })}
+      />
     </div>
   );
 }
