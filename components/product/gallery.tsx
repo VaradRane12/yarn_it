@@ -31,11 +31,12 @@ export function Gallery({
 
   return (
     <form>
-      <div className="relative aspect-square h-full max-h-[550px] w-full overflow-hidden">
+      <div className="relative mb-8 flex aspect-square max-h-[550px] w-full lg:mb-0 items-center justify-center">
         {images[imageIndex] && (
           <Image
-            className="h-full w-full object-contain"
-            fill
+            className="h-auto max-h-full w-auto max-w-full rounded-[2rem] border-[3px] border-ink"
+            width={1200}
+            height={1200}
             sizes="(min-width: 1024px) 66vw, 100vw"
             alt={images[imageIndex]?.altText as string}
             src={images[imageIndex]?.src as string}

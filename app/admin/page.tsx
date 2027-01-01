@@ -2,6 +2,7 @@
 
 import EstimatorPricing from "components/admin/estimator-pricing";
 import { DEFAULT_CURRENCY_CODE } from "lib/constants";
+import { buildVariants, setOption } from "lib/variants";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -255,6 +256,18 @@ function parseJsonOr(value: string, fallback: any, label: string) {
     return JSON.parse(value);
   } catch {
     throw new Error(`Invalid JSON for ${label}`);
+  }
+}
+
+/** "Red, Blue" for a named option inside the options JSON. */
+function optionText(json: string, name: string): string {
+  try {
+    const option = JSON.parse(json).find(
+      (o: any) => o.name.toLowerCase() === name,
+    );
+    return option ? option.values.join(", ") : "";
+  } catch {
+    return "";
   }
 }
 
@@ -767,6 +780,9 @@ function ProductForm({
     JSON.stringify(item?.variants ?? [], null, 2),
   );
   const [seo, setSeo] = useState(JSON.stringify(item?.seo ?? null, null, 2));
+  // null = not edited, so the box mirrors the options JSON.
+  const [colors, setColors] = useState<string | null>(null);
+  const [sizes, setSizes] = useState<string | null>(null);
   const [importJson, setImportJson] = useState("");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -811,8 +827,11 @@ function ProductForm({
         );
         if (Number.isFinite(amount)) setPrice(String(amount));
       }
-      if (d.options !== undefined)
+      if (d.options !== undefined) {
         setOptions(JSON.stringify(d.options ?? [], null, 2));
+        setColors(null);
+        setSizes(null);
+      }
       if (d.variants !== undefined)
         setVariants(JSON.stringify(d.variants ?? [], null, 2));
       if (d.seo !== undefined) setSeo(JSON.stringify(d.seo ?? null, null, 2));
@@ -840,6 +859,19 @@ function ProductForm({
       };
     } catch (err) {
       return setError(err instanceof Error ? err.message : "Invalid JSON");
+    }
+
+    if (colors !== null || sizes !== null) {
+      if (colors !== null)
+        parsed.options = setOption(parsed.options, "Color", csvToList(colors));
+      if (sizes !== null)
+        parsed.options = setOption(parsed.options, "Size", csvToList(sizes));
+      parsed.variants = buildVariants(
+        parsed.options,
+        parsed.variants,
+        { amount: priceNum.toFixed(2), currencyCode: DEFAULT_CURRENCY_CODE },
+        available,
+      );
     }
 
     const common = {
@@ -1028,6 +1060,26 @@ function ProductForm({
           </div>
         ) : null}
         <PhotoDropzone disabled={uploading} onFiles={addFiles} />
+      </div>
+
+      <div className={`${card} mt-4 grid gap-4 p-5 sm:grid-cols-2`}>
+        <Field label="Colors" hint="Comma separated, e.g. Red, Sky Blue">
+          <input
+            className={inputCls}
+            value={colors ?? optionText(options, "color")}
+            onChange={(e) => setColors(e.target.value)}
+          />
+        </Field>
+        <Field
+          label="Sizes / types"
+          hint="Comma separated, e.g. S, M, L. New choices use the main price."
+        >
+          <input
+            className={inputCls}
+            value={sizes ?? optionText(options, "size")}
+            onChange={(e) => setSizes(e.target.value)}
+          />
+        </Field>
       </div>
 
       <div className={`${card} mt-4 p-5`}>

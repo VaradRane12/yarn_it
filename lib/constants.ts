@@ -50,3 +50,7 @@ export const HIDDEN_PRODUCT_TAG = "nextjs-frontend-hidden";
 export const DEFAULT_OPTION = "Default Title";
 export const DEFAULT_CURRENCY_CODE = "INR";
 export const SHOPIFY_GRAPHQL_API_ENDPOINT = "/api/2023-01/graphql.json";
+
+export const INSTAGRAM_URL = "https://www.instagram.com/yarn_it.co/";
+// Set only on the cloud copy that runs while the home server is down (deploy/backup).
+export const BROWSE_ONLY = process.env.NEXT_PUBLIC_BROWSE_ONLY === "1";

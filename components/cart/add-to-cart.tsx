@@ -34,10 +34,7 @@ function SubmitButton({
         disabled
         className={clsx(buttonClasses, disabledClasses)}
       >
-        <div className="absolute left-0 ml-4">
-          <PlusIcon className="h-5" />
-        </div>
-        Add To Cart
+        Pick your options first
       </button>
     );
   }
@@ -65,7 +62,11 @@ export function AddToCart({ product }: { product: Product }) {
 
   const variant = variants.find((variant: ProductVariant) =>
     variant.selectedOptions.every(
-      (option) => option.value === searchParams.get(option.name.toLowerCase()),
+      (option) =>
+        option.value === searchParams.get(option.name.toLowerCase()) ||
+        // Only one choice: nothing to pick.
+        product.options.find((o) => o.name === option.name)?.values.length ===
+          1,
     ),
   );
   const defaultVariantId = variants.length === 1 ? variants[0]?.id : undefined;
