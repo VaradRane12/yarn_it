@@ -45,10 +45,12 @@ export async function Reviews({ handle }: { handle: string }) {
 
   return (
     <section id="reviews" className="scroll-mt-24 pt-16">
-      <h2 className="mb-6 font-display text-5xl uppercase">Reviews</h2>
+      <h2 className="mb-6 text-center font-display text-5xl uppercase">
+        Reviews
+      </h2>
       {reviews.length ? (
         <>
-          <div className="card mb-6 flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-10">
+          <div className="card mx-auto mb-6 flex max-w-2xl flex-col gap-6 sm:flex-row sm:items-center sm:gap-10">
             <div>
               <p className="font-display text-7xl leading-none">
                 {average(reviews).toFixed(1)}
@@ -89,7 +91,9 @@ export async function Reviews({ handle }: { handle: string }) {
           </ul>
         </>
       ) : (
-        <p className="text-sm font-medium">No reviews yet. Be the first!</p>
+        <p className="text-center text-sm font-medium">
+          No reviews yet. Be the first!
+        </p>
       )}
       {BROWSE_ONLY ? null : <ReviewForm handle={handle} />}
     </section>

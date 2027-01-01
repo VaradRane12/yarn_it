@@ -11,7 +11,10 @@ export function ReviewForm({ handle }: { handle: string }) {
 
   if (state?.ok)
     return (
-      <p role="status" className="card mt-6 font-bold">
+      <p
+        role="status"
+        className="card mx-auto mt-6 max-w-2xl text-center font-bold"
+      >
         {state.message}
       </p>
     );
@@ -24,7 +27,7 @@ export function ReviewForm({ handle }: { handle: string }) {
         const data = new FormData(e.currentTarget);
         startTransition(() => action(data));
       }}
-      className="card mt-6 max-w-2xl space-y-4"
+      className="card mx-auto mt-6 max-w-2xl space-y-4"
     >
       <h3 className="font-display text-2xl uppercase">Write a review</h3>
       <div className="grid gap-4 sm:grid-cols-2">
