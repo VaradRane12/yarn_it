@@ -21,8 +21,8 @@ const Label = ({
         },
       )}
     >
-      <div className="flex items-center rounded-full border-2 border-ink bg-cream p-1 text-xs font-bold text-ink">
-        <h3 className="mr-4 line-clamp-2 grow pl-2 leading-none tracking-tight">
+      <div className="flex max-w-full items-center rounded-full border-2 border-ink bg-cream p-1 text-xs font-bold text-ink">
+        <h3 className="mr-4 line-clamp-2 min-w-0 grow break-words pl-2 leading-none tracking-tight">
           {title}
         </h3>
         <Price
