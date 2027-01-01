@@ -41,7 +41,7 @@ export async function getOrderProducts(orderId: string) {
 // shortcut: ratings are averaged from the newest 1000 reviews, use a SQL view past that.
 export async function getReviews(handle: string): Promise<Review[]> {
   const res = await reviewsApi(
-    `reviews?product_handle=eq.${encodeURIComponent(handle)}&select=name,rating,comment,created_at&order=created_at.desc&limit=1000`,
+    `reviews?product_handle=eq.${encodeURIComponent(handle)}&approved=is.true&select=name,rating,comment,created_at&order=created_at.desc&limit=1000`,
   );
   return res.ok ? res.json() : [];
 }

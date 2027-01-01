@@ -22,6 +22,7 @@ type Toast = (message: string, tone?: "ok" | "error") => void;
 const TABS = [
   { key: "products", label: "Products" },
   { key: "orders", label: "Orders" },
+  { key: "reviews", label: "Reviews" },
   { key: "instagram", label: "Instagram" },
   { key: "categories", label: "Categories" },
   { key: "pages", label: "Pages" },
@@ -314,6 +315,7 @@ export default function AdminPage() {
   const [collections, setCollections] = useState<any[]>([]);
   const [pages, setPages] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
+  const [reviews, setReviews] = useState<any[]>([]);
   const [instagramProductId, setInstagramProductId] = useState<string | null>(
     null,
   );
@@ -344,11 +346,12 @@ export default function AdminPage() {
     setLoading(true);
     const headers = { "x-admin-password": password };
     try {
-      const [pRes, cRes, pgRes, oRes] = await Promise.all([
+      const [pRes, cRes, pgRes, oRes, rRes] = await Promise.all([
         fetch("/api/admin/product", { headers }),
         fetch("/api/admin/collection", { headers }),
         fetch("/api/admin/page", { headers }),
         fetch("/api/admin/order", { headers }),
+        fetch("/api/admin/review", { headers }),
       ]);
       if (pRes.status === 401) {
         setAuthed(false);
@@ -363,6 +366,7 @@ export default function AdminPage() {
       setCollections(await asArray(cRes));
       setPages(await asArray(pgRes));
       setOrders(await asArray(oRes));
+      setReviews(await asArray(rRes));
       setAuthed(true);
       setLoginError(null);
       try {
@@ -394,6 +398,7 @@ export default function AdminPage() {
   const pendingOrders = orders.filter(
     (o) => o.payment_status === "pending",
   ).length;
+  const pendingReviews = reviews.filter((r) => !r.approved).length;
 
   if (!authed) {
     return (
@@ -472,7 +477,9 @@ export default function AdminPage() {
                 ? products.length
                 : t.key === "orders"
                   ? pendingOrders || null
-                  : t.key === "categories"
+                  : t.key === "reviews"
+                    ? pendingReviews || null
+                    : t.key === "categories"
                     ? collections.length
                     : t.key === "pages"
                       ? pages.length
@@ -492,7 +499,7 @@ export default function AdminPage() {
                 {count ? (
                   <span
                     className={`rounded-full px-1.5 text-xs ${
-                      t.key === "orders"
+                      t.key === "orders" || t.key === "reviews"
                         ? "bg-amber-400 text-white"
                         : "bg-neutral-200 text-neutral-700"
                     }`}
@@ -530,6 +537,15 @@ export default function AdminPage() {
             reload={loadAll}
           />
         ) : null}
+        {tab === "reviews" ? (
+          <ReviewsTab
+            api={api}
+            notify={notify}
+            products={products}
+            reload={loadAll}
+            reviews={reviews}
+          />
+        ) : null}
         {tab === "instagram" ? (
           <InstagramTab
             adminPassword={adminPassword}
@@ -560,6 +576,84 @@ export default function AdminPage() {
           <EstimatorPricing adminPassword={adminPassword} />
         ) : null}
       </main>
+    </div>
+  );
+}
+
+// ---------- reviews ----------
+
+function ReviewsTab({
+  api,
+  notify,
+  products,
+  reload,
+  reviews,
+}: {
+  api: Api;
+  notify: Toast;
+  products: any[];
+  reload: () => Promise<void>;
+  reviews: any[];
+}) {
+  async function setApproved(id: string, approved: boolean) {
+    const res = await api("review", "PATCH", { id, approved });
+    if (!res.ok) return notify("Could not update review", "error");
+    notify(approved ? "Review is live" : "Review hidden");
+    await reload();
+  }
+
+  async function remove(id: string) {
+    if (!confirm("Delete this review? This cannot be undone.")) return;
+    const res = await api("review", "DELETE", { id });
+    if (!res.ok) return notify("Could not delete review", "error");
+    notify("Review deleted");
+    await reload();
+  }
+
+  if (!reviews.length) return <Empty>No reviews yet.</Empty>;
+
+  return (
+    <div className="space-y-3">
+      {reviews.map((r) => (
+        <div key={r.id} className={`${card} p-4`}>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span aria-label={`${r.rating} out of 5 stars`}>
+              {"★".repeat(r.rating) + "☆".repeat(5 - r.rating)}
+            </span>
+            <span className="font-semibold">{r.name}</span>
+            <Badge tone={r.approved ? "paid" : "pending"}>
+              {r.approved ? "live" : "waiting"}
+            </Badge>
+          </div>
+          <p className="mt-1 break-words text-xs text-neutral-500">
+            {products.find((p) => p.handle === r.product_handle)?.title ||
+              r.product_handle}{" "}
+            · {r.email || `Order ${r.order_id}`} ·{" "}
+            {new Date(r.created_at).toLocaleDateString("en-IN")}
+          </p>
+          {r.comment ? (
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm">
+              {r.comment}
+            </p>
+          ) : null}
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              className={r.approved ? btnGhost : btnPrimary}
+              onClick={() => setApproved(r.id, !r.approved)}
+            >
+              {r.approved ? "Hide" : "Approve"}
+            </button>
+            <button
+              type="button"
+              className={btnDanger}
+              onClick={() => remove(r.id)}
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

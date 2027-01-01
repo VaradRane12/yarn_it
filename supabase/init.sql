@@ -144,5 +144,7 @@ ALTER TABLE reviews ALTER COLUMN order_id DROP NOT NULL;
 ALTER TABLE reviews ADD COLUMN IF NOT EXISTS id UUID DEFAULT gen_random_uuid();
 ALTER TABLE reviews ADD PRIMARY KEY (id);
 ALTER TABLE reviews ADD COLUMN IF NOT EXISTS email TEXT;
+-- Hidden until approved in /admin.
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS approved BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE UNIQUE INDEX IF NOT EXISTS reviews_order_product ON reviews (order_id, product_handle);
 CREATE UNIQUE INDEX IF NOT EXISTS reviews_email_product ON reviews (email, product_handle);

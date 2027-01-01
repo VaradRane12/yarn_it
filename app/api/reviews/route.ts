@@ -18,11 +18,11 @@ export async function POST(request: Request) {
   if (!(await getOrderProducts(orderId)).some((p) => p.handle === handle))
     return NextResponse.json({ error: "Product is not in this order" }, { status: 400 });
 
-  // Submitting again replaces the earlier review.
+  // Submitting again replaces the earlier review, which then needs approval again.
   const res = await reviewsApi("reviews?on_conflict=order_id,product_handle", {
     method: "POST",
     headers: { Prefer: "resolution=merge-duplicates" },
-    body: JSON.stringify({ order_id: orderId, product_handle: handle, name, rating, comment: comment || null }),
+    body: JSON.stringify({ order_id: orderId, product_handle: handle, name, rating, comment: comment || null, approved: false }),
   });
   if (!res.ok) {
     console.error("[reviews] save failed", await res.text());

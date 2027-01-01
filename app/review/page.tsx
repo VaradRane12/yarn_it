@@ -23,13 +23,13 @@ export default async function ReviewPage({
           </>
         }
       >
-        Your review shows on the product page.
+        Your review shows on the product page once we approve it.
       </PageHeader>
       <div className="space-y-6">
         {products.map(({ handle, title }) => (
           <form key={handle} action="/api/reviews" method="post" className="card space-y-4">
             <h2 className="font-display text-2xl uppercase">{title}</h2>
-            {done === handle ? <p role="status" className="text-sm font-bold">✓ Thanks for your review!</p> : null}
+            {done === handle ? <p role="status" className="text-sm font-bold">✓ Thanks! We&apos;ll show it once approved.</p> : null}
             <input type="hidden" name="order" value={order} />
             <input type="hidden" name="t" value={t} />
             <input type="hidden" name="handle" value={handle} />

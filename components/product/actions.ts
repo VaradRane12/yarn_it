@@ -3,11 +3,10 @@
 import { isValidEmail } from "lib/email";
 import { reviewsApi } from "lib/reviews";
 import { getProduct } from "lib/store";
-import { revalidatePath } from "next/cache";
 
 export type ReviewState = { ok: boolean; message: string } | null;
 
-/** Anyone can review, once per email and product. */
+/** Anyone can review, once per email and product. Hidden until approved in admin. */
 export async function submitReview(
   handle: string,
   _prev: ReviewState,
@@ -46,6 +45,8 @@ export async function submitReview(
     return fail("Could not save your review. Try again.");
   }
 
-  revalidatePath(`/product/${handle}`);
-  return { ok: true, message: "✓ Thanks for your review!" };
+  return {
+    ok: true,
+    message: "✓ Thanks! Your review will show once we approve it.",
+  };
 }
