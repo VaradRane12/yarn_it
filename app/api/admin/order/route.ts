@@ -160,15 +160,28 @@ export async function POST(request: Request) {
   const message = String(body.message ?? "").trim().slice(0, 2000);
   const photos = cleanPhotos(body.photos, 6);
   const steps = cleanSteps(body.steps);
-  const wantsEmail = Boolean(message || photos.length || steps.length);
+  const askShipping = body.askShipping === true;
+  const wantsEmail = Boolean(message || photos.length || steps.length || askShipping);
   if (wantsEmail && !isValidEmail(email))
     return NextResponse.json({ error: "Order has no customer email" }, { status: 400 });
+  // Asking again clears the earlier answer: it was about the earlier photos.
+  if (askShipping) {
+    const reset = await fetch(base, {
+      method: "PATCH",
+      headers: { ...h, "Content-Type": "application/json" },
+      body: JSON.stringify({ shipping_confirmed_at: null }),
+    });
+    if (!reset.ok) return NextResponse.json({ error: "Could not update the order" }, { status: 502 });
+  }
+  const confirmUrl = askShipping
+    ? `${publicOrigin(request)}/confirm-shipping?order=${encodeURIComponent(id)}&t=${reviewToken(id, "ship")}`
+    : undefined;
   const sendReady = (pay: { due?: number; payUrl?: string }) =>
     sendEmail({
       to: email,
       subject: `Your Yarn it order ${id} is ready`,
       replyTo: process.env.NEXT_PUBLIC_OWNER_EMAIL,
-      html: orderReadyEmailHtml({ orderId: order.id, photos, message, steps, ...pay }),
+      html: orderReadyEmailHtml({ orderId: order.id, photos, message, steps, confirmUrl, ...pay }),
     }).catch(() => false);
   const emailFailed = () =>
     NextResponse.json({ error: "Email could not be sent" }, { status: 502 });

@@ -1,16 +1,18 @@
-// Server only. Review links are signed so only the person we emailed can review an order.
+// Server only. Links in order emails are signed so only the person we emailed can use them.
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type Review = { name: string; rating: number; comment: string | null; created_at: string };
 
-export function reviewToken(orderId: string) {
+type LinkPurpose = "review" | "ship";
+
+export function reviewToken(orderId: string, purpose: LinkPurpose = "review") {
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!secret) throw new Error("SUPABASE_SERVICE_ROLE_KEY not set");
-  return createHmac("sha256", secret).update(`review:${orderId}`).digest("hex");
+  return createHmac("sha256", secret).update(`${purpose}:${orderId}`).digest("hex");
 }
 
-export function verifyReviewToken(orderId: string, token: string) {
-  const a = Buffer.from(reviewToken(orderId));
+export function verifyReviewToken(orderId: string, token: string, purpose: LinkPurpose = "review") {
+  const a = Buffer.from(reviewToken(orderId, purpose));
   const b = Buffer.from(token);
   return a.length === b.length && timingSafeEqual(a, b);
 }

@@ -125,6 +125,10 @@ CREATE POLICY "Authenticated Insert"
   WITH CHECK (bucket_id = 'estimate_uploads');
 
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS balance_amount NUMERIC(12, 2) DEFAULT 0;
+-- Set when the customer presses "ship it" from their order email.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_confirmed_at TIMESTAMPTZ;
+-- Last "how it was made" email sent for a product: { message, photos, steps }.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS making_email JSONB;
 
 -- Customer reviews. RLS on with no policies: only the server (service key) can read or write.
 CREATE TABLE IF NOT EXISTS reviews (

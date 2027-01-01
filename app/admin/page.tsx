@@ -534,6 +534,7 @@ export default function AdminPage() {
             adminPassword={adminPassword}
             notify={notify}
             orders={orders}
+            products={products}
             reload={loadAll}
           />
         ) : null}
@@ -1315,12 +1316,14 @@ function OrdersTab({
   adminPassword,
   notify,
   orders,
+  products,
   reload,
 }: {
   api: Api;
   adminPassword: string;
   notify: Toast;
   orders: any[];
+  products: any[];
   reload: () => Promise<void>;
 }) {
   const [sendFor, setSendFor] = useState("");
@@ -1418,7 +1421,17 @@ function OrdersTab({
                       IST
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {o.shipping_confirmed_at ? (
+                      <Badge tone="paid">
+                        ✓ OK to ship,{" "}
+                        {new Date(o.shipping_confirmed_at).toLocaleDateString("en-IN", {
+                          day: "numeric",
+                          month: "short",
+                          timeZone: "Asia/Kolkata",
+                        })}
+                      </Badge>
+                    ) : null}
                     <Badge tone={o.status}>{o.status}</Badge>
                     <Badge tone={o.payment_status}>
                       payment {o.payment_status}
@@ -1537,6 +1550,9 @@ function OrdersTab({
                     adminPassword={adminPassword}
                     notify={notify}
                     order={o}
+                    product={products.find(
+                      (p) => p.handle === lines[0]?.merchandise?.product?.handle,
+                    )}
                     onSent={async () => {
                       setSendFor("");
                       await reload();
@@ -1605,6 +1621,8 @@ function PhotoPicker({
   );
 }
 
+type SavedEmail = { message: string; photos: string[]; steps: MakingStep[] };
+
 const EMPTY_STEP: MakingStep = { name: "", minutes: 0, photos: [] };
 
 function OrderEmailForm({
@@ -1612,23 +1630,21 @@ function OrderEmailForm({
   adminPassword,
   notify,
   order,
+  product,
   onSent,
 }: {
   api: Api;
   adminPassword: string;
   notify: Toast;
   order: any;
+  product?: any;
   onSent: () => Promise<void>;
 }) {
-  // shortcut: step names and times are remembered per product in this browser only; move to the DB if more devices need them.
-  const stepsKey = `yi-steps:${order.cart_snapshot?.lines?.[0]?.merchandise?.product?.handle || "custom"}`;
-  const [steps, setSteps] = useState<MakingStep[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(stepsKey) || "") || [EMPTY_STEP];
-    } catch {
-      return [EMPTY_STEP];
-    }
-  });
+  const saved = product?.making_email as SavedEmail | null | undefined;
+  const [steps, setSteps] = useState<MakingStep[]>(
+    saved?.steps?.length ? saved.steps.map((s) => ({ ...s, photos: [] })) : [EMPTY_STEP],
+  );
+  const [askShipping, setAskShipping] = useState(false);
   const [message, setMessage] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [uploading, setUploading] = useState(0);
@@ -1661,17 +1677,18 @@ function OrderEmailForm({
   async function send() {
     if (steps.some((s) => !s.name.trim() && (s.minutes || s.photos.length)))
       return notify("Give every step a name", "error");
-    if (!message.trim() && !photos.length && !named.length)
+    if (!message.trim() && !photos.length && !named.length && !askShipping)
       return notify("Add a message, a photo or a step first", "error");
     setSending(true);
     try {
-      const res = await api("order", "POST", { id: order.id, message, photos, steps: named });
+      const res = await api("order", "POST", { id: order.id, message, photos, steps: named, askShipping });
       if (!res.ok) return notify(res.data?.error || "Could not send", "error");
-      try {
-        if (named.length)
-          localStorage.setItem(stepsKey, JSON.stringify(named.map((s) => ({ ...s, photos: [] }))));
-      } catch {
-        // storage unavailable; steps are just not remembered
+      if (product && named.length) {
+        const kept = await api("product", "PATCH", {
+          id: product.id,
+          making_email: { message, photos, steps: named },
+        });
+        if (!kept.ok) notify("Email sent, but it was not saved for next time", "error");
       }
       notify(`Email sent to ${to}`);
       await onSent();
@@ -1685,6 +1702,25 @@ function OrderEmailForm({
   return (
     <div className="mt-3 grid gap-6 border-t border-neutral-100 pt-4 lg:grid-cols-2">
       <div className="space-y-5">
+        {saved?.steps?.length ? (
+          <div className="text-sm">
+            <button
+              className={btnPrimary}
+              type="button"
+              disabled={uploading > 0}
+              onClick={() => {
+                setMessage(saved.message);
+                setPhotos(saved.photos);
+                setSteps(saved.steps);
+              }}
+            >
+              Load last {product.title} email
+            </button>
+            <p className="mt-1 text-xs text-neutral-500">
+              Fills in the message, photos and steps. Check the message before sending.
+            </p>
+          </div>
+        ) : null}
         <Field label="Your message">
           <textarea
             className={inputCls}
@@ -1785,6 +1821,21 @@ function OrderEmailForm({
           </div>
         </div>
 
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4"
+            checked={askShipping}
+            onChange={(e) => setAskShipping(e.target.checked)}
+          />
+          <span>
+            <span className="font-medium text-neutral-800">Ask the customer to confirm shipping</span>
+            <span className="block text-xs text-neutral-500">
+              Adds a &quot;Looks good, ship it&quot; button. You get an email when they confirm.
+            </span>
+          </span>
+        </label>
+
         <button
           className={btnPrimary}
           type="button"
@@ -1804,6 +1855,7 @@ function OrderEmailForm({
           message: message.trim(),
           photos,
           steps: named,
+          confirmUrl: askShipping ? "#" : undefined,
           ...(isPaid ? {} : { due: Number(order.balance_amount), payUrl: "#" }),
         })}
       />

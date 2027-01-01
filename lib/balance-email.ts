@@ -61,6 +61,7 @@ export function orderReadyEmailHtml({
   photos,
   message = "",
   steps = [],
+  confirmUrl,
 }: {
   orderId: string;
   due?: number;
@@ -68,6 +69,7 @@ export function orderReadyEmailHtml({
   photos: string[];
   message?: string;
   steps?: MakingStep[];
+  confirmUrl?: string;
 }) {
   return `<!doctype html>
 <html>
@@ -86,8 +88,11 @@ export function orderReadyEmailHtml({
               <a href="${payUrl}" style="display:inline-block;background:#ff6f4f;border:3px solid ${INK};border-radius:999px;padding:14px 32px;font:22px ${DISPLAY};text-transform:uppercase;letter-spacing:1px;color:${INK};text-decoration:none;">Pay ₹${due}</a>
             </td></tr>` : ""}
             <tr><td style="padding:18px 24px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#74e4b5;border:3px solid ${INK};border-radius:20px;"><tr><td align="center" style="padding:14px 18px;font:15px/1.5 ${BODY};color:${INK};">${payUrl ? "📦 Once your payment is received, we will ship your order." : "💚 Your order is fully paid. Nothing left to do."}</td></tr></table>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#74e4b5;border:3px solid ${INK};border-radius:20px;"><tr><td align="center" style="padding:14px 18px;font:15px/1.5 ${BODY};color:${INK};">${payUrl ? "📦 Once your payment is received, we will ship your order." : `💚 Your order is fully paid. ${confirmUrl ? "Just tell us when to ship it." : "Nothing left to do."}`}</td></tr></table>
             </td></tr>
+            ${confirmUrl ? `<tr><td align="center" style="padding:18px 24px 0;">
+              <a href="${confirmUrl}" style="display:inline-block;background:#ffd94f;border:3px solid ${INK};border-radius:999px;padding:14px 32px;font:22px ${DISPLAY};text-transform:uppercase;letter-spacing:1px;color:${INK};text-decoration:none;">Looks good, ship it</a>
+            </td></tr>` : ""}
             ${photos.length ? `<tr><td align="center" style="padding:18px 16px 0;font-size:0;">${photoHtml(photos, "Your finished order")}</td></tr>` : ""}
             ${steps.length ? stepsHtml(steps) : ""}
             <tr><td height="24" style="height:24px;font-size:0;line-height:0;">&nbsp;</td></tr>
