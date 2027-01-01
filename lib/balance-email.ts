@@ -92,7 +92,8 @@ export function orderReadyEmailHtml({
             </td></tr>
             ${confirmUrl ? `<tr><td align="center" style="padding:18px 24px 0;">
               <a href="${confirmUrl}" style="display:inline-block;background:#ffd94f;border:3px solid ${INK};border-radius:999px;padding:14px 32px;font:22px ${DISPLAY};text-transform:uppercase;letter-spacing:1px;color:${INK};text-decoration:none;">Looks good, ship it</a>
-            </td></tr>` : ""}
+            </td></tr>
+            <tr><td align="center" style="padding:12px 28px 0;font:15px/1.5 ${BODY};color:${INK};">Not ready yet, or see a problem? Just reply to this email and we'll sort it out before shipping.</td></tr>` : ""}
             ${photos.length ? `<tr><td align="center" style="padding:18px 16px 0;font-size:0;">${photoHtml(photos, "Your finished order")}</td></tr>` : ""}
             ${steps.length ? stepsHtml(steps) : ""}
             <tr><td height="24" style="height:24px;font-size:0;line-height:0;">&nbsp;</td></tr>
