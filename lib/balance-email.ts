@@ -5,7 +5,9 @@ const CREAM = "#fff4e4";
 const DISPLAY = "Anton, Impact, 'Arial Narrow Bold', 'Helvetica Neue', Arial, sans-serif";
 const BODY = "'Helvetica Neue', Helvetica, Arial, sans-serif";
 
-// Keeps our colors in dark mode where the mail app allows it. Gmail's apps ignore this.
+// Keeps our colors in dark mode where the mail app allows it. Gmail's apps ignore this and turn
+// ink text white, so text sits on tints light enough to be darkened with it, never on the site's
+// stronger pastels (or yellow, which turns brown).
 export const LIGHT_ONLY = `<meta name="color-scheme" content="light only" /><meta name="supported-color-schemes" content="light" /><style>:root{color-scheme:light only;supported-color-schemes:light;}</style>`;
 
 export type MakingStep = { name: string; minutes: number; photos: string[] };
@@ -19,7 +21,7 @@ export function formatMinutes(total: number) {
 const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-const PASTELS = ["#72c6ff", "#ff92c8", "#74e4b5", "#b9a2ff", "#ff6f4f", "#ffd94f"];
+const PASTELS = ["#b3e0ff", "#ffc2e0", "#a8f0d0", "#d6c8ff", "#ffc9bb"];
 
 // Height is left to the client so photos keep their shape: Outlook can't crop.
 // Percent widths keep pairs side by side on phones; the width attribute is for Outlook.
@@ -48,7 +50,7 @@ function stepsHtml(steps: MakingStep[]) {
     .join("");
   return `<tr><td align="center" style="padding:30px 24px 0;font:32px/1.1 ${DISPLAY};text-transform:uppercase;color:${INK};">How it was made</td></tr>
             ${total ? `<tr><td style="padding:14px 20px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffd94f;border:3px solid ${INK};border-radius:22px;border-collapse:separate;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#d6c8ff;border:3px solid ${INK};border-radius:22px;border-collapse:separate;">
                 <tr><td align="center" style="padding:16px 16px 0;font:700 13px/1.3 ${BODY};letter-spacing:3px;text-transform:uppercase;color:${INK};">Time taken to make</td></tr>
                 <tr><td align="center" style="padding:4px 16px 16px;font:52px/1.15 ${DISPLAY};text-transform:uppercase;color:${INK};">${formatMinutes(total)}</td></tr>
               </table>
@@ -84,17 +86,17 @@ export function orderReadyEmailHtml({
         <tr><td style="padding:0 0 16px;font:44px ${DISPLAY};letter-spacing:1px;text-transform:uppercase;color:${INK};">Yarn it <span style="font-size:28px;">🧶</span></td></tr>
         <tr><td style="background:#ffffff;border:3px solid ${INK};border-radius:28px;box-shadow:6px 6px 0 ${INK};overflow:hidden;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-            <tr><td style="background:#b9a2ff;border-bottom:3px solid ${INK};padding:14px 28px;font:700 12px ${BODY};letter-spacing:3px;text-transform:uppercase;color:${INK};">✺ Order ${orderId}</td></tr>
+            <tr><td style="background:#d6c8ff;border-bottom:3px solid ${INK};padding:14px 28px;font:700 12px ${BODY};letter-spacing:3px;text-transform:uppercase;color:${INK};">✺ Order ${orderId}</td></tr>
             <tr><td align="center" style="padding:24px 24px 0;font:36px/1.05 ${DISPLAY};text-transform:uppercase;color:${INK};">Your order is ready!</td></tr>
             ${message ? `<tr><td style="padding:16px 28px 0;font:16px/1.6 ${BODY};color:${INK};">${escapeHtml(message).replace(/\r?\n/g, "<br/>")}</td></tr>` : ""}
             ${payUrl ? `<tr><td align="center" style="padding:18px 24px 0;">
               <a href="${payUrl}" style="display:inline-block;background:#ff6f4f;border:3px solid ${INK};border-radius:999px;padding:14px 32px;font:22px ${DISPLAY};text-transform:uppercase;letter-spacing:1px;color:${INK};text-decoration:none;">Pay ₹${due}</a>
             </td></tr>` : ""}
             <tr><td style="padding:18px 24px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#74e4b5;border:3px solid ${INK};border-radius:20px;"><tr><td align="center" style="padding:14px 18px;font:15px/1.5 ${BODY};color:${INK};">${payUrl ? "📦 Once your payment is received, we will ship your order." : `💚 Your order is fully paid. ${confirmUrl ? "Just tell us when to ship it." : "Nothing left to do."}`}</td></tr></table>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#a8f0d0;border:3px solid ${INK};border-radius:20px;"><tr><td align="center" style="padding:14px 18px;font:15px/1.5 ${BODY};color:${INK};">${payUrl ? "📦 Once your payment is received, we will ship your order." : `💚 Your order is fully paid. ${confirmUrl ? "Just tell us when to ship it." : "Nothing left to do."}`}</td></tr></table>
             </td></tr>
             ${confirmUrl ? `<tr><td align="center" style="padding:18px 24px 0;">
-              <a href="${confirmUrl}" style="display:inline-block;background:#ffd94f;border:3px solid ${INK};border-radius:999px;padding:14px 32px;font:22px ${DISPLAY};text-transform:uppercase;letter-spacing:1px;color:${INK};text-decoration:none;">Looks good, ship it</a>
+              <a href="${confirmUrl}" style="display:inline-block;background:${payUrl ? "#a8f0d0" : "#ff6f4f"};border:3px solid ${INK};border-radius:999px;padding:14px 32px;font:22px ${DISPLAY};text-transform:uppercase;letter-spacing:1px;color:${INK};text-decoration:none;">Looks good, ship it</a>
             </td></tr>
             <tr><td align="center" style="padding:12px 28px 0;font:15px/1.5 ${BODY};color:${INK};">Not ready yet, or see a problem? Just reply to this email and we'll sort it out before shipping.</td></tr>` : ""}
             ${photos.length ? `<tr><td align="center" style="padding:18px 16px 0;font-size:0;">${photoHtml(photos, "Your finished order")}</td></tr>` : ""}
@@ -121,7 +123,7 @@ export function reviewEmailHtml({ orderId, reviewUrl }: { orderId: string; revie
         <tr><td style="padding:0 0 16px;font:44px ${DISPLAY};letter-spacing:1px;text-transform:uppercase;color:${INK};">Yarn it <span style="font-size:28px;">🧶</span></td></tr>
         <tr><td style="background:#ffffff;border:3px solid ${INK};border-radius:28px;box-shadow:6px 6px 0 ${INK};overflow:hidden;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-            <tr><td style="background:#b9a2ff;border-bottom:3px solid ${INK};padding:14px 28px;font:700 12px ${BODY};letter-spacing:3px;text-transform:uppercase;color:${INK};">✺ Order ${orderId}</td></tr>
+            <tr><td style="background:#d6c8ff;border-bottom:3px solid ${INK};padding:14px 28px;font:700 12px ${BODY};letter-spacing:3px;text-transform:uppercase;color:${INK};">✺ Order ${orderId}</td></tr>
             <tr><td align="center" style="padding:24px 24px 0;font:36px/1.05 ${DISPLAY};text-transform:uppercase;color:${INK};">How did we do?</td></tr>
             <tr><td align="center" style="padding:14px 28px 0;font:15px/1.5 ${BODY};color:${INK};">We hope your new yarn friend arrived safely. A quick review helps a small handmade shop a lot.</td></tr>
             <tr><td align="center" style="padding:22px 24px 28px;">

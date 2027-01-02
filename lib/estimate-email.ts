@@ -102,7 +102,7 @@ export function estimateEmailHtml({
         <tr><td style="padding:0 0 20px;font:44px ${DISPLAY};letter-spacing:1px;text-transform:uppercase;color:${INK};">Yarn it <span style="font-size:28px;">🧶</span></td></tr>
         <tr><td style="background:#ffffff;border:3px solid ${INK};border-radius:28px;box-shadow:6px 6px 0 ${INK};overflow:hidden;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-            <tr><td style="background:#b9a2ff;border-bottom:3px solid ${INK};padding:14px 28px;font:700 12px ${BODY};letter-spacing:3px;text-transform:uppercase;color:${INK};">✺ ${forOwner ? "New estimate" : "Your quote"}</td></tr>
+            <tr><td style="background:#d6c8ff;border-bottom:3px solid ${INK};padding:14px 28px;font:700 12px ${BODY};letter-spacing:3px;text-transform:uppercase;color:${INK};">✺ ${forOwner ? "New estimate" : "Your quote"}</td></tr>
             <tr><td style="padding:28px 28px 8px;font:16px/1.5 ${BODY};color:${INK};">${intro}</td></tr>
             <tr><td style="padding:8px 28px 0;font:36px/1.05 ${DISPLAY};text-transform:uppercase;color:${INK};">${esc(title)}</td></tr>
             ${
@@ -112,11 +112,11 @@ export function estimateEmailHtml({
             }
             ${
               notes
-                ? `<tr><td style="padding:20px 28px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#74e4b5;border:3px solid ${INK};border-radius:20px;"><tr><td style="padding:16px 20px;font:15px/1.5 ${BODY};color:${INK};"><div style="font:700 12px ${BODY};letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;">✎ ${forOwner ? "Their note" : "Your note"}</div>${esc(notes).replace(/\r?\n/g, "<br/>")}</td></tr></table></td></tr>`
+                ? `<tr><td style="padding:20px 28px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#a8f0d0;border:3px solid ${INK};border-radius:20px;"><tr><td style="padding:16px 20px;font:15px/1.5 ${BODY};color:${INK};"><div style="font:700 12px ${BODY};letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;">✎ ${forOwner ? "Their note" : "Your note"}</div>${esc(notes).replace(/\r?\n/g, "<br/>")}</td></tr></table></td></tr>`
                 : ""
             }
             <tr><td style="padding:20px 28px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffd94f;border:3px solid ${INK};border-radius:20px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffc2e0;border:3px solid ${INK};border-radius:20px;">
                 <tr><td align="center" style="padding:22px 16px 6px;font:700 12px ${BODY};letter-spacing:2px;text-transform:uppercase;color:${INK};">Estimated price</td></tr>
                 <tr><td align="center" style="padding:0 16px;font:44px/1.1 ${DISPLAY};color:${INK};">${esc(price)}</td></tr>
                 <tr><td align="center" style="padding:6px 16px 22px;font:14px ${BODY};color:${INK};">${esc(hours)}${result.dimensions ? ` · ${esc(result.dimensions)}` : ""}</td></tr>
