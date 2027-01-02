@@ -5,6 +5,9 @@ const CREAM = "#fff4e4";
 const DISPLAY = "Anton, Impact, 'Arial Narrow Bold', 'Helvetica Neue', Arial, sans-serif";
 const BODY = "'Helvetica Neue', Helvetica, Arial, sans-serif";
 
+// Keeps our colors in dark mode where the mail app allows it. Gmail's apps ignore this.
+export const LIGHT_ONLY = `<meta name="color-scheme" content="light only" /><meta name="supported-color-schemes" content="light" /><style>:root{color-scheme:light only;supported-color-schemes:light;}</style>`;
+
 export type MakingStep = { name: string; minutes: number; photos: string[] };
 
 export function formatMinutes(total: number) {
@@ -73,7 +76,7 @@ export function orderReadyEmailHtml({
 }) {
   return `<!doctype html>
 <html>
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Yarn it</title><style>@import url("https://fonts.googleapis.com/css2?family=Anton&display=swap");</style></head>
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />${LIGHT_ONLY}<title>Yarn it</title><style>@import url("https://fonts.googleapis.com/css2?family=Anton&display=swap");</style></head>
 <body style="margin:0;padding:0;background:${CREAM};">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CREAM};padding:24px 12px;">
     <tr><td align="center">
@@ -110,7 +113,7 @@ export function orderReadyEmailHtml({
 export function reviewEmailHtml({ orderId, reviewUrl }: { orderId: string; reviewUrl: string }) {
   return `<!doctype html>
 <html>
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Yarn it</title></head>
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />${LIGHT_ONLY}<title>Yarn it</title></head>
 <body style="margin:0;padding:0;background:${CREAM};">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CREAM};padding:24px 12px;">
     <tr><td align="center">

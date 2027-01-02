@@ -4,6 +4,7 @@
  * Branded HTML for estimate emails. Email clients ignore <style> and modern
  * CSS, so this is table layout with inline styles only.
  */
+import { LIGHT_ONLY } from "lib/balance-email";
 import { baseUrl } from "lib/utils";
 
 export type EstimateResult = {
@@ -91,6 +92,7 @@ export function estimateEmailHtml({
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  ${LIGHT_ONLY}
   <title>Yarn it</title>
 </head>
 <body style="margin:0;padding:0;background:${CREAM};">
